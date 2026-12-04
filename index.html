@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>scroll-keeper — Never lose your place.</title>
+<meta name="description" content="scroll-keeper is a tiny zero-dependency JavaScript library that remembers where you stopped scrolling and takes you back there.">
+<style>
+  :root{
+    --paper:#f7f2e7; --card:#fffdf6; --ink:#1c1917; --muted:#57534e; --faint:#8a8378;
+    --line:#e5ddc8; --accent:#c2410c; --accent-dark:#9a3412; --accent-soft:#ffedd5; --code:#f0e9d6;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--paper);color:var(--ink);line-height:1.65;-webkit-font-smoothing:antialiased}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .progress{position:fixed;top:0;left:0;height:4px;width:0;z-index:50;background:var(--accent)}
+  .wrap{max-width:720px;margin:0 auto;padding:0 22px}
+  .topbar{display:flex;justify-content:space-between;align-items:center;padding:26px 0 6px}
+  .wordmark{font-family:Georgia,'Times New Roman',serif;font-size:26px;font-weight:700;letter-spacing:-.01em}
+  .wordmark i{color:var(--accent)}
+  .ver{font-size:13px;font-weight:600;color:var(--muted);border:1px solid var(--line);background:var(--card);padding:5px 12px;border-radius:999px}
+  header{padding:52px 0 6px}
+  .kicker{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+  h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(46px,9vw,72px);line-height:1.04;letter-spacing:-.02em;margin-top:16px}
+  h1 em{color:var(--accent)}
+  header p{margin-top:18px;font-size:19px;color:var(--muted);max-width:560px}
+  .panel{margin:34px 0;padding:24px;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:0 12px 32px -20px rgba(28,25,23,.28)}
+  .panel h2{font-family:Georgia,'Times New Roman',serif;font-size:24px;margin-bottom:16px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+  .stat{padding:14px;border-radius:12px;background:var(--paper);border:1px solid var(--line)}
+  .stat small{display:block;font-size:11px;font-weight:700;color:var(--faint);text-transform:uppercase;letter-spacing:.07em}
+  .stat b{font-size:20px;font-variant-numeric:tabular-nums}
+  .stat code{font-size:12px;color:var(--accent-dark);word-break:break-all}
+  .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+  button{cursor:pointer;border:0;border-radius:999px;padding:12px 20px;font-size:15px;font-weight:600;color:#fff;background:var(--accent);box-shadow:0 10px 22px -12px rgba(194,65,12,.55);transition:transform .15s,background .15s}
+  button:hover{background:var(--accent-dark)}
+  button:active{transform:scale(.96)}
+  button.ghost{color:var(--ink);background:#fff;border:1px solid var(--line);box-shadow:none}
+  button.ghost:hover{background:var(--paper)}
+  .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:14px}
+  .opts label{font-size:13px;color:var(--muted);display:block}
+  .opts input{width:100%;margin-top:6px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:15px}
+  .opts .check{display:flex;align-items:center;gap:8px;padding-top:26px}
+  .opts .check input{width:auto;margin:0}
+  section{padding:32px 0;border-top:1px solid var(--line)}
+  section h2{font-family:Georgia,'Times New Roman',serif;font-size:30px;letter-spacing:-.01em;margin:8px 0 10px}
+  section p{color:var(--muted);margin-bottom:12px}
+  section p b{color:var(--ink)}
+  .num{font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.1em;text-transform:uppercase}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:14px;padding:18px;overflow-x:auto;font-size:14px;line-height:1.6;color:#292524;margin:12px 0}
+  pre .c{color:#a8a29e}
+  footer{margin-top:20px;padding:36px 0 48px;border-top:1px solid var(--line);text-align:center;color:var(--faint);font-size:14px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);z-index:60;padding:11px 18px;border-radius:12px;background:#1c1917;color:#fafaf9;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s,transform .3s;box-shadow:0 12px 30px -12px rgba(0,0,0,.5)}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="progress" id="bar"></div>
+<div class="toast" id="toast"></div>
+
+<div class="wrap">
+  <div class="topbar">
+    <div class="wordmark">scroll-<i>keeper</i></div>
+    <span class="ver">v0.1.0 · 8.5 KB</span>
+  </div>
+
+  <header>
+    <div class="kicker">
+      <svg width="14" height="18" viewBox="0 0 14 18" aria-hidden="true"><path d="M1 1h12v16l-6-4.5L1 17z" fill="#c2410c"/></svg>
+      A tiny JavaScript library
+    </div>
+    <h1>Never lose<br>your <em>place.</em></h1>
+    <p>It remembers where you stopped scrolling and takes you back there. Zero dependencies, one small file, nothing to configure.</p>
+  </header>
+
+  <div class="panel" id="live">
+    <h2>Live status</h2>
+    <div class="stats">
+      <div class="stat"><small>you are here</small><b id="st-y">0 px</b></div>
+      <div class="stat"><small>saved position</small><b id="st-saved">—</b></div>
+      <div class="stat"><small>saved at</small><b id="st-at">—</b></div>
+      <div class="stat"><small>storage key</small><code id="st-key">—</code></div>
+    </div>
+    <div class="btns">
+      <button id="b-save">Save now</button>
+      <button id="b-restore" class="ghost">Restore now</button>
+      <button id="b-clear" class="ghost">Clear saved</button>
+      <button id="b-top" class="ghost">Back to top ↑</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Try the options</h2>
+    <div class="opts">
+      <label>Restore delay (ms)<input id="o-delay" type="number" value="150" min="0" step="50"></label>
+      <label>Threshold (px)<input id="o-threshold" type="number" value="40" min="0" step="10"></label>
+      <label class="check"><input id="o-smooth" type="checkbox"> Smooth restore</label>
+    </div>
+    <div class="btns"><button id="b-apply">Apply options</button></div>
+  </div>
+
+  <section>
+    <div class="num">How to test it</div>
+    <h2>Scroll down, then reload</h2>
+    <p>Scroll anywhere down this page, then <b>reload it</b> (or close the tab and come back). scroll-keeper brings you back to the exact same spot. The bar at the very top shows your reading progress.</p>
+    <p>It also works across pages: <a href="article.html">open the long article →</a> — every page keeps its own saved position.</p>
+    <pre><span class="c">&lt;!-- 1. add the script --&gt;</span>
+&lt;script src="scroll-keeper.js"&gt;&lt;/script&gt;
+<span class="c">&lt;!-- 2. one line, that is all --&gt;</span>
+&lt;script&gt;ScrollKeeper.init();&lt;/script&gt;</pre>
+  </section>
+
+  <section><div class="num">01</div><h2>Why scroll position matters</h2><p>Long articles, documentation and feeds are read in pieces. People leave in the middle and come back later, and every site drops them back at the top. They scroll, search, get annoyed, and sometimes just leave. Remembering one number — the Y position — fixes all of that.</p><p>The browser tries to do this itself, but it is unreliable: it forgets on hard reloads, it fights with anchors, and it gives up when the layout shifts. scroll-keeper saves the position on purpose, every time, and restores it on purpose.</p></section>
+  <section><div class="num">02</div><h2>How it works</h2><p>While you scroll, the library saves your position to <b>localStorage</b> — throttled, so it writes at most once every 200 milliseconds. When you leave the page, it saves one last time. When you return, it waits a short moment for the layout to settle, then scrolls you back.</p><p>Every page gets its own key, built from its path. The article page and this page never mix their positions up.</p></section>
+  <section><div class="num">03</div><h2>Anchors always win</h2><p>If a link sends you to a page with a <b>#section</b> in the address, scroll-keeper steps aside and lets the anchor do its job. A saved position never overrides a link someone shared with you.</p><p>The same goes for the very top of the page: if you scroll back up near the top, the saved position is cleared, so your next visit starts fresh at the top, the way you left it.</p></section>
+  <section><div class="num">04</div><h2>Old positions expire</h2><p>A position you saved a month ago is probably not where you want to be today. Saved positions expire after <b>7 days</b> by default. You can change that with the <b>maxAge</b> option, or set it to <b>null</b> to keep them forever.</p><p>Everything is stored as a plain number and a timestamp. No personal data, nothing leaves the device.</p></section>
+  <section><div class="num">05</div><h2>Late layouts, handled</h2><p>Images and web fonts keep loading after the page appears, and the page grows taller under you. A restore that fires too early lands short. scroll-keeper restores once, then checks again a moment later — if the page grew and the target moved further down, it finishes the trip.</p></section>
+  <section><div class="num">06</div><h2>It plays nice with the browser</h2><p>The library sets <b>history.scrollRestoration</b> to <b>manual</b> while it is active, so the browser's own half-broken restore never fights it. When you call <b>destroy()</b>, the browser's default behavior comes back.</p></section>
+  <section><div class="num">07</div><h2>One number, many uses</h2><p>Reading progress bars, "continue reading" buttons, "you left off here" markers — they all start from the same saved number. scroll-keeper exposes it with <b>ScrollKeeper.get()</b>, and fires <b>scrollkeeper:save</b> and <b>scrollkeeper:restore</b> events you can listen to.</p></section>
+  <section><div class="num">08</div><h2>Zero dependencies, tiny footprint</h2><p>No build step, no framework, no package to install. One file, one global, about 8.5 KB. It works in every modern browser and fails silently in private mode, falling back to memory for the session.</p></section>
+  <section><div class="num">09</div><h2>Built for blogs and docs</h2><p>If your site has long pages people read over days — a blog, documentation, a novel, a course — this is the library. Drop it in, and your readers never lose their place again.</p></section>
+  <section><div class="num">10</div><h2>Keep scrolling</h2><p>There is more below, on purpose. This page is long so you can actually feel the restore working. Scroll to the very bottom, reload, and watch it bring you straight back down here.</p><p>When you are done, the footer has the links. And if you liked it, the whole thing is open source.</p></section>
+  <section><div class="num">11</div><h2>The bottom of the page</h2><p>You made it. Your position right now is saved, and the next time you open this page, this is where you will land. That is the whole idea — one small library, one saved number, and reading that never starts over.</p><p><a href="article.html">Now try the long article →</a></p></section>
+
+  <div class="panel">
+    <h2>API</h2>
+    <pre>ScrollKeeper.init({ delay: 150, smooth: false,
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+  threshold: 40, throttle: 200 });
+
+ScrollKeeper.save()      <span class="c">// save the current position now</span>
+ScrollKeeper.restore()   <span class="c">// go back to the saved position</span>
+ScrollKeeper.get()       <span class="c">// { y: 1240, at: 1733... } or null</span>
+ScrollKeeper.clear()     <span class="c">// forget this page</span>
+ScrollKeeper.clearAll()  <span class="c">// forget every page</span>
+ScrollKeeper.destroy()   <span class="c">// stop tracking, give the browser control back</span></pre>
+  </div>
+
+  <footer>
+    scroll-keeper v0.1.0 · MIT License · <a href="https://github.com/D1YAK0/scroll-keeper">GitHub</a> · made by <a href="https://d1yak0.github.io/">diyako hunter</a>
+  </footer>
+</div>
+
+<script src="scroll-keeper.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var bar = $('bar'), toast = $('toast'), toastTimer = null;
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 2200);
+  }
+  function fmtTime(at) {
+    if (!at) return '—';
+    var d = new Date(at);
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+  function tick() {
+    var y = Math.round(window.scrollY || 0);
+    var max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    bar.style.width = (y / max * 100) + '%';
+    $('st-y').textContent = y + ' px';
+    var saved = ScrollKeeper.get();
+    $('st-saved').textContent = saved ? saved.y + ' px' : '—';
+    $('st-at').textContent = saved ? fmtTime(saved.at) : '—';
+    $('st-key').textContent = ScrollKeeper.key();
+  }
+  ScrollKeeper.init();
+  window.addEventListener('scrollkeeper:restore', function (e) { showToast('Welcome back — restored to ' + e.detail.y + ' px'); });
+  $('b-save').addEventListener('click', function () {
+    ScrollKeeper.save();
+    var saved = ScrollKeeper.get();
+    if (saved) showToast('Saved at ' + saved.y + ' px');
+    else showToast('Too close to the top — nothing saved');
+    tick();
+  });
+  $('b-restore').addEventListener('click', function () {
+    if (!ScrollKeeper.restore()) showToast('Nothing saved for this page yet');
+  });
+  $('b-clear').addEventListener('click', function () { ScrollKeeper.clear(); showToast('Saved position cleared'); tick(); });
+  $('b-top').addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  $('b-apply').addEventListener('click', function () {
+    // Flush the current position first: a save still waiting in the
+    // throttle would be cancelled by destroy() and lost. Then re-init
+    // without restoring: the user is already here, no jump, no toast.
+    ScrollKeeper.save();
+    ScrollKeeper.destroy();
+    ScrollKeeper.init({
+      delay: parseInt($('o-delay').value, 10) || 0,
+      threshold: parseInt($('o-threshold').value, 10) || 0,
+      smooth: $('o-smooth').checked,
+      restore: false
+    });
+    showToast('Options applied');
+  });
+  setInterval(tick, 200);
+  tick();
+})();
+</script>
+</body>
+</html>

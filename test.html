@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>scroll-keeper tests</title>
+<style>
+  body{font-family:monospace;background:#120e1a;color:#f2eee8;padding:24px}
+  h1{font-size:22px}
+  #summary{font-size:28px;margin:16px 0}
+  #out{white-space:pre-wrap;line-height:1.7}
+  .pass{color:#4ade80}.fail{color:#f87171}
+</style>
+</head>
+<body>
+<h1>scroll-keeper tests</h1>
+<div id="summary">running…</div>
+<pre id="out"></pre>
+<div id="spacer" style="height:6000px"></div>
+<script src="scroll-keeper.js"></script>
+<script>
+(function () {
+  var results = [];
+  var out = document.getElementById('out');
+  var summary = document.getElementById('summary');
+  var DAY = 24 * 60 * 60 * 1000;
+
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function log(name, ok, extra) {
+    results.push({ name: name, ok: !!ok, extra: extra || '' });
+    render();
+  }
+  function render() {
+    var passed = results.filter(function (r) { return r.ok; }).length;
+    out.innerHTML = results.map(function (r) {
+      return (r.ok ? 'PASS' : 'FAIL') + '  ' + r.name + (r.extra ? '  (' + r.extra + ')' : '');
+    }).join('\n');
+    summary.textContent = passed + '/' + results.length + ' PASS';
+    summary.className = passed === results.length ? 'pass' : 'fail';
+    document.title = passed + '/' + results.length + ' PASS';
+  }
+  function reset() {
+    try { ScrollKeeper.destroy(); } catch (e) {}
+    try { ScrollKeeper.clearAll(); } catch (e) {}
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    window.scrollTo(0, 0);
+  }
+  function maxScroll() {
+    return Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  }
+  function setEntry(y, at) {
+    localStorage.setItem(ScrollKeeper.key(), JSON.stringify({ y: y, at: at }));
+  }
+
+  async function run() {
+    // 1. api shape
+    log('api exposes all methods',
+      typeof ScrollKeeper === 'object' &&
+      ['init','destroy','save','restore','get','clear','clearAll','key'].every(function (m) { return typeof ScrollKeeper[m] === 'function'; }));
+    // 2. version
+    log('version is 0.1.0', ScrollKeeper.version === '0.1.0', ScrollKeeper.version);
+
+    // 3. default key
+    reset(); ScrollKeeper.init();
+    log('default key uses pathname', ScrollKeeper.key().indexOf('scroll-keeper:') === 0 && ScrollKeeper.key().indexOf(location.pathname) !== -1, ScrollKeeper.key());
+    // 4. custom key
+    reset(); ScrollKeeper.init({ key: 'demo-page' });
+    log('custom key option', ScrollKeeper.key() === 'scroll-keeper:demo-page', ScrollKeeper.key());
+    // 5. save stores scrollY
+    reset(); ScrollKeeper.init();
+    window.scrollTo(0, 600); ScrollKeeper.save();
+    var g = ScrollKeeper.get();
+    log('save() stores current scrollY', !!g && Math.abs(g.y - 600) <= 2, g && ('y=' + g.y));
+    // 6. get() timestamp is fresh
+    log('get() returns a fresh timestamp', !!g && Math.abs(Date.now() - g.at) < 5000, g && ('at=' + g.at));
+    // 7. restore scrolls back
+    window.scrollTo(0, 0);
+    var r7 = ScrollKeeper.restore();
+    await sleep(150);
+    log('restore() scrolls back to saved Y', r7 === true && Math.abs(Math.round(window.scrollY) - 600) <= 2, 'y=' + Math.round(window.scrollY));
+    // 8. restore event fires
+    reset(); ScrollKeeper.init();
+    setEntry(400, Date.now());
+    var fired8 = null;
+    window.addEventListener('scrollkeeper:restore', function h(e) { fired8 = e.detail.y; window.removeEventListener('scrollkeeper:restore', h); });
+    ScrollKeeper.restore();
+    log('scrollkeeper:restore event fires', fired8 === 400, 'detail.y=' + fired8);
+    // 9. save event fires
+    reset(); ScrollKeeper.init();
+    var fired9 = null;
+    window.addEventListener('scrollkeeper:save', function h(e) { fired9 = e.detail.y; window.removeEventListener('scrollkeeper:save', h); });
+    window.scrollTo(0, 500); ScrollKeeper.save();
+    log('scrollkeeper:save event fires', fired9 === 500, 'detail.y=' + fired9);
+    // 10. clear removes the entry
+    reset(); ScrollKeeper.init();
+    window.scrollTo(0, 500); ScrollKeeper.save();
+    ScrollKeeper.clear();
+    log('clear() removes the entry', ScrollKeeper.get() === null);
+    // 11. clearAll removes every page
+    reset(); ScrollKeeper.init();
+    window.scrollTo(0, 500); ScrollKeeper.save();
+    var firstKey = ScrollKeeper.key();
+    ScrollKeeper.init({ key: 'other-page' });
+    window.scrollTo(0, 300); ScrollKeeper.save();
+    ScrollKeeper.clearAll();
+    log('clearAll() removes every page', localStorage.getItem(firstKey) === null && localStorage.getItem('scroll-keeper:other-page') === null);
+    // 12. threshold: near the top, nothing is saved
+    reset(); ScrollKeeper.init();
+    window.scrollTo(0, 10); ScrollKeeper.save();
+    log('positions below threshold are not saved', ScrollKeeper.get() === null, 'y=10');
+    // 13. expired entries are ignored
+    reset(); ScrollKeeper.init();
+    setEntry(500, Date.now() - 8 * DAY);
+    var r13 = ScrollKeeper.restore();
+    log('entries older than maxAge are ignored', r13 === false && Math.round(window.scrollY) === 0, 'restored=' + r13);
+    // 14. hash blocks restore
+    reset(); ScrollKeeper.init();
+    setEntry(500, Date.now());
+    history.replaceState(null, '', location.pathname + '#section');
+    var r14 = ScrollKeeper.restore();
+    log('a #hash in the URL blocks restore', r14 === false && Math.round(window.scrollY) === 0, 'restored=' + r14);
+    // 15. restore clamps to the page bottom
+    reset(); ScrollKeeper.init();
+    setEntry(99999, Date.now());
+    ScrollKeeper.restore();
+    await sleep(150);
+    log('restore() clamps to max scroll', Math.round(window.scrollY) === Math.round(maxScroll()) && maxScroll() > 0, 'y=' + Math.round(window.scrollY) + ' max=' + Math.round(maxScroll()));
+    // 16. restore:false on init does not restore
+    reset();
+    ScrollKeeper.init({ restore: false });
+    setEntry(500, Date.now());
+    window.scrollTo(0, 0);
+    await sleep(400);
+    log('init({restore:false}) does not restore', Math.round(window.scrollY) === 0, 'y=' + Math.round(window.scrollY));
+    // 17. scrollRestoration is manual while active
+    reset(); ScrollKeeper.init();
+    var manual = window.history.scrollRestoration === 'manual';
+    ScrollKeeper.destroy();
+    var back = window.history.scrollRestoration === 'auto';
+    log('scrollRestoration manual on init, auto on destroy', manual && back, 'init=' + window.history.scrollRestoration);
+    // 18. destroy stops tracking
+    reset(); ScrollKeeper.init(); ScrollKeeper.destroy();
+    window.scrollTo(0, 700);
+    await sleep(400);
+    log('destroy() stops tracking', ScrollKeeper.get() === null, 'saved=' + JSON.stringify(ScrollKeeper.get()));
+    // 19. smooth restore asks the browser for a smooth scroll
+    // (Headless virtual time does not run the compositor's smooth-scroll
+    // animation, so the test spies on what the library asks for instead.
+    // The animation itself is verified in the live demo, in a real browser.)
+    reset();
+    var realScrollTo = window.scrollTo.bind(window);
+    var asked = null;
+    window.scrollTo = function (opts) {
+      asked = opts && opts.behavior;
+      return realScrollTo(opts);
+    };
+    ScrollKeeper.init({ smooth: true });
+    setEntry(400, Date.now());
+    var r19 = ScrollKeeper.restore();
+    window.scrollTo = realScrollTo;
+    await sleep(1200);
+    log('smooth restore asks for behavior:smooth', r19 === true && asked === 'smooth', 'behavior=' + asked);
+    // 20. save() without init returns false
+    reset();
+    log('save() without init returns false', ScrollKeeper.save() === false);
+
+    // 21. a clamped restore must not overwrite the saved position
+    reset(); ScrollKeeper.init();
+    document.getElementById('spacer').style.height = '800px';
+    setEntry(1500, Date.now());
+    var r21 = ScrollKeeper.restore();
+    await sleep(350);
+    var g21 = ScrollKeeper.get();
+    document.getElementById('spacer').style.height = '6000px';
+    log('restore does not overwrite the saved position when clamped', r21 === true && !!g21 && g21.y === 1500, 'saved y=' + (g21 && g21.y));
+    // 22. a user scroll after restore cancels the recheck
+    reset(); ScrollKeeper.init();
+    setEntry(1500, Date.now());
+    ScrollKeeper.restore();
+    await sleep(150);
+    window.scrollTo(0, 900);
+    window.dispatchEvent(new Event('wheel'));
+    await sleep(1000);
+    log('user input after restore cancels the recheck', Math.abs(Math.round(window.scrollY) - 900) <= 5, 'y=' + Math.round(window.scrollY));
+    // 23. destroy() returns scrollRestoration to auto even after a reload left it manual
+    reset();
+    window.history.scrollRestoration = 'manual';
+    ScrollKeeper.init();
+    ScrollKeeper.destroy();
+    log('destroy() restores scrollRestoration to auto', window.history.scrollRestoration === 'auto', 'value=' + window.history.scrollRestoration);
+    // 24. save before destroy + re-init without restore keeps the position
+    reset(); ScrollKeeper.init();
+    window.scrollTo(0, 2400);
+    ScrollKeeper.save();
+    ScrollKeeper.destroy();
+    ScrollKeeper.init({ restore: false });
+    await sleep(400);
+    var g24 = ScrollKeeper.get();
+    log('save + re-init without restore keeps the position', Math.round(window.scrollY) === 2400 && !!g24 && g24.y === 2400, 'y=' + Math.round(window.scrollY));
+    // 25. a user scroll before the restore fires cancels it
+    reset();
+    ScrollKeeper.init({ delay: 400 });
+    setEntry(1500, Date.now());
+    window.scrollTo(0, 0);
+    await sleep(100);
+    window.scrollTo(0, 500);
+    window.dispatchEvent(new Event('wheel'));
+    await sleep(500);
+    log('user input before restore cancels it', Math.abs(Math.round(window.scrollY) - 500) <= 5, 'y=' + Math.round(window.scrollY));
+
+    var passed = results.filter(function (r) { return r.ok; }).length;
+    summary.textContent = passed + '/' + results.length + ' PASS';
+    document.title = passed + '/' + results.length + ' PASS';
+  }
+
+  if (document.readyState === 'complete') run();
+  else window.addEventListener('load', run);
+})();
+</script>
+</body>
+</html>

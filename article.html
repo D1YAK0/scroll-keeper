@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The long article — scroll-keeper demo</title>
+<meta name="description" content="A very long article, here so you can feel scroll-keeper working. Leave and come back: it remembers your place.">
+<style>
+  :root{
+    --paper:#f7f2e7; --ink:#1c1917; --muted:#57534e; --faint:#8a8378;
+    --line:#e5ddc8; --accent:#c2410c; --accent-dark:#9a3412;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--paper);color:var(--ink);line-height:1.7;-webkit-font-smoothing:antialiased}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .progress{position:fixed;top:0;left:0;height:4px;width:0;z-index:50;background:var(--accent)}
+  .wrap{max-width:680px;margin:0 auto;padding:0 22px}
+  header{padding:56px 0 24px}
+  header .back{font-size:14px;font-weight:600}
+  header h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(34px,6vw,52px);line-height:1.12;letter-spacing:-.02em;margin-top:18px}
+  header p{margin-top:14px;color:var(--muted);font-size:18px}
+  article section{padding:26px 0;border-top:1px solid var(--line)}
+  article h2{font-family:Georgia,'Times New Roman',serif;font-size:24px;margin-bottom:8px}
+  article p{color:var(--muted);margin-bottom:10px}
+  article p b{color:var(--ink)}
+  footer{padding:36px 0 48px;border-top:1px solid var(--line);text-align:center;color:var(--faint);font-size:14px}
+</style>
+</head>
+<body>
+<div class="progress" id="bar"></div>
+<div class="wrap">
+  <header>
+    <a class="back" href="index.html">← back to the demo</a>
+    <h1>How scroll restoration works, and why it usually doesn't</h1>
+    <p>A very long article, written so you can leave it halfway, close the tab, and come back to the exact same sentence.</p>
+  </header>
+  <article>
+    <section><h2>1. The browser remembers — sometimes</h2><p>Press the back button and the browser usually returns you to where you were. Reload the page and it often does too. But "often" is doing a lot of work in that sentence. A hard reload, a crashed tab, a phone that killed the browser overnight — all of them drop you at the top.</p></section>
+    <section><h2>2. One number is enough</h2><p>Your position on a page is a single number: how many pixels you have scrolled down. Save that number, and you can always go back. Everything else — progress bars, "continue reading" buttons, reading history — is built on top of it.</p></section>
+    <section><h2>3. Saving is the easy part</h2><p>The hard part is knowing <b>when</b> to save. Save on every scroll event and you hammer storage hundreds of times a second. Save only when leaving and you lose everything on a crash. The answer is both: throttled saves while scrolling, plus one final save the moment the page hides.</p></section>
+    <section><h2>4. Restoring is the hard part</h2><p>A page is not the same height at load as it is a second later. Images arrive, fonts swap in, ads inject themselves. Restore too early and you land short. Restore too late and the user watches the page jump. The fix is to restore early, then check once more after the layout settles.</p></section>
+    <section><h2>5. Anchors must win</h2><p>When a link carries a <b>#section</b>, that is an explicit instruction from a human: go there. No saved position should ever override it. A good scroll library checks for the hash first and steps aside.</p></section>
+    <section><h2>6. The top is a position too</h2><p>If someone scrolls back to the top and leaves, they are telling you they are done. Saving "0" and restoring to it is harmless, but clearing the entry is cleaner: the next visit starts fresh, exactly the way they left it.</p></section>
+    <section><h2>7. Old places expire</h2><p>Where you were reading last Tuesday is rarely where you want to be today. Saved positions should have a shelf life. A week is a good default; a day is better for news, forever is right for a novel you read a chapter of each night.</p></section>
+    <section><h2>8. Every page keeps its own place</h2><p>One global "last position" is useless the moment a site has two pages. The key has to include the page itself — its path, at least. Then the article, the docs and the homepage each remember their own spot, independently.</p></section>
+    <section><h2>9. Private mode must not break the page</h2><p>Some browsers throw when a page touches storage. A scroll library must never be the reason a page errors. If storage is unavailable, keep the position in memory for the session and carry on silently.</p></section>
+    <section><h2>10. Don't fight the browser</h2><p>Browsers have their own scroll restoration, and it is half-broken in exactly the cases that matter. A library that takes over should say so — setting <b>scrollRestoration</b> to manual — and hand control back cleanly when it is destroyed.</p></section>
+    <section><h2>11. Small is a feature</h2><p>This whole job — save, restore, expire, clamp, recheck — fits in about six kilobytes. It needs no framework, no build step and no server. The best web utilities are the ones you forget are there, because they just work.</p></section>
+    <section><h2>12. You are here</h2><p>If you reloaded this page halfway down, you already felt it working: this is the sentence you left. Close the tab now and come back tomorrow — same sentence, same spot. That is the entire idea.</p></section>
+  </article>
+  <footer>
+    scroll-keeper v0.1.0 · <a href="index.html">back to the demo</a> · <a href="https://github.com/D1YAK0/scroll-keeper">GitHub</a>
+  </footer>
+</div>
+<script src="scroll-keeper.js"></script>
+<script>
+  ScrollKeeper.init();
+  var bar = document.getElementById('bar');
+  window.addEventListener('scroll', function () {
+    var y = window.scrollY || 0;
+    var max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    bar.style.width = (y / max * 100) + '%';
+  }, { passive: true });
+</script>
+</body>
+</html>

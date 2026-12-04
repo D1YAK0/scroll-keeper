@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>scroll-keeper banner</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{width:1200px;height:630px;overflow:hidden;background:#0d0618;color:#fff;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;position:relative}
+  .glow-v{position:absolute;top:-220px;left:-180px;width:760px;height:760px;border-radius:50%;
+    background:radial-gradient(circle,rgba(139,92,246,.55) 0%,rgba(139,92,246,0) 65%)}
+  .glow-m{position:absolute;bottom:-260px;right:-200px;width:780px;height:780px;border-radius:50%;
+    background:radial-gradient(circle,rgba(217,70,239,.42) 0%,rgba(217,70,239,0) 65%)}
+  .content{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;padding-top:62px}
+  .logo{width:196px;height:196px;filter:drop-shadow(0 18px 34px rgba(0,0,0,.45))}
+  h1{margin-top:26px;font-size:92px;line-height:1;letter-spacing:-2px;font-weight:800}
+  p{margin-top:16px;font-size:31px;color:#c4b5fd}
+  .pills{display:flex;gap:14px;margin-top:30px}
+  .pill{padding:11px 24px;border-radius:999px;font-size:20px;font-weight:600;color:#fff;
+    background:rgba(255,255,255,.09);border:1.5px solid rgba(255,255,255,.28)}
+</style>
+</head>
+<body>
+  <div class="glow-v"></div>
+  <div class="glow-m"></div>
+  <div class="content">
+    <div class="logo">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="196" height="196">
+  <defs>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".30"/>
+      <stop offset=".45" stop-color="#A78BFA" stop-opacity=".20"/>
+      <stop offset="1" stop-color="#7C3AED" stop-opacity=".58"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="thumb" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7C3AED"/>
+      <stop offset="1" stop-color="#A78BFA"/>
+    </linearGradient>
+    <filter id="liquid" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.02" numOctaves="2" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="8"/>
+    </filter>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000000" flood-opacity=".28"/>
+    </filter>
+    <filter id="txtShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#1E1B4B" flood-opacity=".45"/>
+    </filter>
+    <clipPath id="tileClip">
+      <rect x="24" y="24" width="464" height="464" rx="116"/>
+    </clipPath>
+  </defs>
+  <g filter="url(#liquid)">
+    <rect x="24" y="24" width="464" height="464" rx="116" fill="url(#glass)" stroke="#ffffff" stroke-opacity=".5" stroke-width="2"/>
+    <g clip-path="url(#tileClip)">
+      <ellipse cx="256" cy="48" rx="330" ry="110" fill="url(#shine)"/>
+      <rect x="-40" y="150" width="120" height="420" fill="#ffffff" opacity=".10" transform="rotate(24 20 360)"/>
+      <path d="M 140 28 A 116 116 0 0 1 372 28" fill="none" stroke="#ffffff" stroke-opacity=".65" stroke-width="3" stroke-linecap="round"/>
+    </g>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="216" y="110" width="80" height="292" rx="40" fill="#ffffff" opacity=".20" stroke="#ffffff" stroke-opacity=".45" stroke-width="2"/>
+    <rect x="216" y="196" width="80" height="120" rx="40" fill="url(#thumb)"/>
+    <g stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <line x1="240" y1="264" x2="256" y2="248"/>
+      <line x1="256" y1="248" x2="272" y2="264"/>
+    </g>
+  </g>
+  <text x="256" y="432" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="46" font-weight="700" fill="#ffffff" stroke="#1E1B4B" stroke-width="7" stroke-opacity=".55" paint-order="stroke" letter-spacing="1" filter="url(#txtShadow)">scroll-keeper</text>
+      </svg>
+    </div>
+    <h1>scroll-keeper</h1>
+    <p>Never lose your place.</p>
+    <div class="pills">
+      <span class="pill">Remembers every page</span>
+      <span class="pill">Restores on return</span>
+      <span class="pill">Zero dependencies</span>
+    </div>
+  </div>
+</body>
+</html>
